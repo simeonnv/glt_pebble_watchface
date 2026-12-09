@@ -33,6 +33,7 @@
           pkgs = nixpkgs.legacyPackages.${system};
           pebblePkgs = pebble.packages.${system};
           platform = "emery";
+          mirrorUrl = "git@github.com:simeonnv/glt_pebble_watchface.git";
         in
         {
           default = devenv.lib.mkShell {
@@ -138,10 +139,21 @@
                       pebble logs --phone "$ip"
                     '';
                   };
+
+                  mirror = {
+                    description = "Push the current branch to origin and the GitHub mirror";
+                    exec = ''
+                      set -e
+                      cd "$DEVENV_ROOT"
+                      branch="$(git rev-parse --abbrev-ref HEAD)"
+                      git push origin "$branch"
+                      git push ${mirrorUrl} "$branch"
+                    '';
+                  };
                 };
 
                 enterShell = ''
-                  echo "Girls' Last Tour watch face: build | emu | emu-headless | emu-kill | logs | shot | flash | watch-logs"
+                  echo "Girls' Last Tour watch face: build | emu | emu-headless | emu-kill | logs | shot | flash | watch-logs | mirror"
                 '';
               }
             ];

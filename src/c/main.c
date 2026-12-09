@@ -3,6 +3,11 @@
 static Window *s_window;
 static GBitmap *s_background;
 static BitmapLayer *s_background_layer;
+static GBitmapSequence *s_sequence;
+static GBitmap *s_frame;
+static BitmapLayer *s_animation_layer;
+static AppTimer *s_animation_timer;
+static bool s_plugged;
 static TextLayer *s_time_layer;
 static TextLayer *s_date_layer;
 static TextLayer *s_bpm_layer;
@@ -30,10 +35,90 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
   update_time();
 }
 
+static void show_background(void) {
+  if (!s_background) {
+    s_background = gbitmap_create_with_resource(RESOURCE_ID_BACKGROUND);
+  }
+  bitmap_layer_set_bitmap(s_background_layer, s_background);
+  layer_set_hidden(bitmap_layer_get_layer(s_background_layer), false);
+}
+
+static void hide_background(void) {
+  layer_set_hidden(bitmap_layer_get_layer(s_background_layer), true);
+  bitmap_layer_set_bitmap(s_background_layer, NULL);
+  if (s_background) {
+    gbitmap_destroy(s_background);
+    s_background = NULL;
+  }
+}
+
+static void animation_timer_handler(void *context) {
+  uint32_t delay = 0;
+  s_animation_timer = NULL;
+  if (!gbitmap_sequence_update_bitmap_next_frame(s_sequence, s_frame, &delay)) {
+    return;
+  }
+  layer_mark_dirty(bitmap_layer_get_layer(s_animation_layer));
+  s_animation_timer = app_timer_register(delay, animation_timer_handler, NULL);
+}
+
+static void stop_animation(void) {
+  if (s_animation_timer) {
+    app_timer_cancel(s_animation_timer);
+    s_animation_timer = NULL;
+  }
+  layer_set_hidden(bitmap_layer_get_layer(s_animation_layer), true);
+  bitmap_layer_set_bitmap(s_animation_layer, NULL);
+  if (s_frame) {
+    gbitmap_destroy(s_frame);
+    s_frame = NULL;
+  }
+  if (s_sequence) {
+    gbitmap_sequence_destroy(s_sequence);
+    s_sequence = NULL;
+  }
+}
+
+static bool start_animation(void) {
+  s_sequence = gbitmap_sequence_create_with_resource(RESOURCE_ID_CHARGING);
+  if (!s_sequence) {
+    return false;
+  }
+  GSize size = gbitmap_sequence_get_bitmap_size(s_sequence);
+  s_frame = gbitmap_create_blank(size, GBitmapFormat8Bit);
+  if (!s_frame) {
+    stop_animation();
+    return false;
+  }
+  gbitmap_sequence_set_play_count(s_sequence, PLAY_COUNT_INFINITE);
+  GRect bounds = layer_get_bounds(window_get_root_layer(s_window));
+  layer_set_frame(bitmap_layer_get_layer(s_animation_layer),
+                  GRect((bounds.size.w - size.w) / 2, (bounds.size.h - size.h) / 2, size.w, size.h));
+  bitmap_layer_set_bitmap(s_animation_layer, s_frame);
+  layer_set_hidden(bitmap_layer_get_layer(s_animation_layer), false);
+  s_animation_timer = app_timer_register(10, animation_timer_handler, NULL);
+  return true;
+}
+
+static void set_plugged(bool plugged) {
+  s_plugged = plugged;
+  stop_animation();
+  if (plugged) {
+    hide_background();
+    if (start_animation()) {
+      return;
+    }
+  }
+  show_background();
+}
+
 static void battery_handler(BatteryChargeState state) {
   static char s_buffer[8];
   snprintf(s_buffer, sizeof(s_buffer), "%d%%", state.charge_percent % 1000);
   text_layer_set_text(s_battery_layer, s_buffer);
+  if (state.is_plugged != s_plugged) {
+    set_plugged(state.is_plugged);
+  }
 }
 
 static void update_bpm(void) {
@@ -83,11 +168,7 @@ static void window_load(Window *window) {
   Layer *root = window_get_root_layer(window);
   GRect bounds = layer_get_bounds(root);
 
-  s_background = gbitmap_create_with_resource(RESOURCE_ID_BACKGROUND);
-  GSize image_size = gbitmap_get_bounds(s_background).size;
-  int16_t image_top = bounds.size.h - image_size.h;
-  s_background_layer = bitmap_layer_create(GRect(0, image_top, bounds.size.w, image_size.h));
-  bitmap_layer_set_bitmap(s_background_layer, s_background);
+  s_background_layer = bitmap_layer_create(bounds);
   bitmap_layer_set_alignment(s_background_layer, GAlignBottom);
   layer_add_child(root, bitmap_layer_get_layer(s_background_layer));
 
@@ -107,7 +188,14 @@ static void window_load(Window *window) {
   s_heading_layer = create_side_layer(root, GRect(half, 57, half - 10, 24), GTextAlignmentRight);
   text_layer_set_text(s_heading_layer, "--\u00B0");
   s_battery_layer = create_side_layer(root, GRect(0, 57, bounds.size.w, 24), GTextAlignmentCenter);
-  battery_handler(battery_state_service_peek());
+
+  s_animation_layer = bitmap_layer_create(GRectZero);
+  layer_set_hidden(bitmap_layer_get_layer(s_animation_layer), true);
+  layer_add_child(root, bitmap_layer_get_layer(s_animation_layer));
+
+  BatteryChargeState battery = battery_state_service_peek();
+  set_plugged(battery.is_plugged);
+  battery_handler(battery);
 
   update_time();
   update_bpm();
@@ -121,8 +209,10 @@ static void window_unload(Window *window) {
   text_layer_destroy(s_time_layer);
   fonts_unload_custom_font(s_small_font);
   fonts_unload_custom_font(s_time_font);
+  stop_animation();
+  hide_background();
+  bitmap_layer_destroy(s_animation_layer);
   bitmap_layer_destroy(s_background_layer);
-  gbitmap_destroy(s_background);
 }
 
 static void init(void) {

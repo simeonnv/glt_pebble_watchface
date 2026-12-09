@@ -28,6 +28,11 @@
           "file": "images/background.png"
         },
         {
+          "type": "raw",
+          "name": "CHARGING",
+          "file": "animations/charging.png"
+        },
+        {
           "type": "font",
           "name": "FONT_VGA_48",
           "file": "fonts/MxPlus_IBM_VGA_8x16.ttf",
