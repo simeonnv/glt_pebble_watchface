@@ -1,0 +1,45 @@
+{
+  "name": "girls-last-tour",
+  "author": "simeon",
+  "version": "1.0.0",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Girls' Last Tour",
+    "uuid": "bd0f1069-0d4f-4c43-8344-9de3dc90ebef",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "emery"
+    ],
+    "watchapp": {
+      "watchface": true
+    },
+    "capabilities": [
+      "health"
+    ],
+    "messageKeys": [],
+    "resources": {
+      "media": [
+        {
+          "type": "bitmap",
+          "name": "BACKGROUND",
+          "file": "images/background.png"
+        },
+        {
+          "type": "font",
+          "name": "FONT_VGA_48",
+          "file": "fonts/MxPlus_IBM_VGA_8x16.ttf",
+          "characterRegex": "[0-9:]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_VGA_16",
+          "file": "fonts/MxPlus_IBM_VGA_8x16.ttf",
+          "characterRegex": "[0-9A-Z°. -]"
+        }
+      ]
+    }
+  }
+}

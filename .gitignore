@@ -1,0 +1,7 @@
+.devenv
+.direnv
+.env
+build
+node_modules
+.lock-waf*
+screenshot*.png
