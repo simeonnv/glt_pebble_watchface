@@ -7,6 +7,7 @@ static TextLayer *s_time_layer;
 static TextLayer *s_date_layer;
 static TextLayer *s_bpm_layer;
 static TextLayer *s_heading_layer;
+static TextLayer *s_battery_layer;
 static GFont s_time_font;
 static GFont s_small_font;
 
@@ -27,6 +28,12 @@ static void update_time(void) {
 
 static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
   update_time();
+}
+
+static void battery_handler(BatteryChargeState state) {
+  static char s_buffer[8];
+  snprintf(s_buffer, sizeof(s_buffer), "%d%%", state.charge_percent % 1000);
+  text_layer_set_text(s_battery_layer, s_buffer);
 }
 
 static void update_bpm(void) {
@@ -99,12 +106,15 @@ static void window_load(Window *window) {
   s_bpm_layer = create_side_layer(root, GRect(10, 57, half - 10, 24), GTextAlignmentLeft);
   s_heading_layer = create_side_layer(root, GRect(half, 57, half - 10, 24), GTextAlignmentRight);
   text_layer_set_text(s_heading_layer, "--\u00B0");
+  s_battery_layer = create_side_layer(root, GRect(0, 57, bounds.size.w, 24), GTextAlignmentCenter);
+  battery_handler(battery_state_service_peek());
 
   update_time();
   update_bpm();
 }
 
 static void window_unload(Window *window) {
+  text_layer_destroy(s_battery_layer);
   text_layer_destroy(s_heading_layer);
   text_layer_destroy(s_bpm_layer);
   text_layer_destroy(s_date_layer);
@@ -126,6 +136,7 @@ static void init(void) {
   tick_timer_service_subscribe(MINUTE_UNIT, tick_handler);
   compass_service_set_heading_filter(DEG_TO_TRIGANGLE(2));
   compass_service_subscribe(compass_handler);
+  battery_state_service_subscribe(battery_handler);
 #if defined(PBL_HEALTH)
   health_service_events_subscribe(health_handler, NULL);
 #endif
@@ -135,6 +146,7 @@ static void deinit(void) {
 #if defined(PBL_HEALTH)
   health_service_events_unsubscribe();
 #endif
+  battery_state_service_unsubscribe();
   compass_service_unsubscribe();
   tick_timer_service_unsubscribe();
   window_destroy(s_window);

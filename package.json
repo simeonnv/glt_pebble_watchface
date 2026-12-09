@@ -37,7 +37,7 @@
           "type": "font",
           "name": "FONT_VGA_16",
           "file": "fonts/MxPlus_IBM_VGA_8x16.ttf",
-          "characterRegex": "[0-9A-Z°. -]"
+          "characterRegex": "[0-9A-Z°.% -]"
         }
       ]
     }
